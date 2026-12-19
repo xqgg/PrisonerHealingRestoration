@@ -3,24 +3,24 @@
   <Name value="PrisonerHealingRestoration" />
   <Id value="PrisonerHealingRestoration" />
   <Version value="v1.0.0" />
-  <SingleplayerModule value="true" />
-  <MultiplayerModule value="false" />
-  <ModuleCategory value="Community" />
+  <ModuleCategory value="Singleplayer" />
+  <ModuleType value="Community" />
+
+  <DependedModules>
+    <DependedModule Id="Native" />
+    <DependedModule Id="SandBoxCore" />
+    <DependedModule Id="Sandbox" />
+    <DependedModule Id="Bannerlord.Harmony" />
+  </DependedModules>
+  <DependedModuleMetadatas>
+    <DependedModuleMetadata id="Bannerlord.Harmony" order="LoadBeforeThis" />
+  </DependedModuleMetadatas>
 
   <SubModules>
     <SubModule>
       <Name value="PrisonerHealingRestoration" />
       <DLLName value="PrisonerHealingRestoration.dll" />
       <SubModuleClassType value="PrisonerHealingRestoration.SubModule" />
-      <Tags>
-        <Tag key="DedicatedServerType" value="none" />
-      </Tags>
     </SubModule>
   </SubModules>
-  <DependedModules>
-    <DependedModule Id="Bannerlord.Harmony" />
-    <DependedModule Id="Native" />
-    <DependedModule Id="SandBoxCore" />
-    <DependedModule Id="Sandbox" />
-  </DependedModules>
 </Module>
