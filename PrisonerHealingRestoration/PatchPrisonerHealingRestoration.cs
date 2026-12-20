@@ -22,7 +22,13 @@ namespace PrisonerHealingRestoration
         // ======================================================================
         // 1. 前置拦截器（Prefix） —— 实体指针 + 物理级智能分流经验发放
         // ======================================================================
-        public static bool Prefix(object __instance, PartyBase party, bool isPrisoners, bool includeDescriptions, ref ExplainedNumber __result)
+        // 注意：Prefix 注入原方法参数必须用 [HarmonyArgument(index)] 按位置绑定。
+        // 按名字绑定会因各模型参数名不同而失败（本体是 party/isPrisoners，战帆 DLC 是 partyBase/isPrisoner）。
+        public static bool Prefix(object __instance,
+            [HarmonyArgument(0)] PartyBase party,
+            [HarmonyArgument(1)] bool isPrisoners,
+            [HarmonyArgument(2)] bool includeDescriptions,
+            ref ExplainedNumber __result)
         {
             // 过滤网：自己人回血、或者【优先友军】友军有红字伤兵，原地放行
             if (!isPrisoners || party == null || party.PrisonRoster == null || party.MemberRoster.TotalWounded > 0)

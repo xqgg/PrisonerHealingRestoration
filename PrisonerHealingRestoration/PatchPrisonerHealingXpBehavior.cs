@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using HarmonyLib;
+using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.Party;
@@ -9,7 +10,7 @@ public class PatchPrisonerHealingXpBehavior
 
 
     // 1. 进门前（Prefix）：趁着原版还没消红字，死死记下每个兵牌的初始伤兵数
-    public static void Prefix(PartyBase partyBase, ref Dictionary<CharacterObject, int> __state)
+    public static void Prefix([HarmonyArgument(0)] PartyBase partyBase, ref Dictionary<CharacterObject, int> __state)
     {
         if (partyBase.IsMobile && partyBase.MobileParty != null)
         {
@@ -38,7 +39,7 @@ public class PatchPrisonerHealingXpBehavior
     }
 
     // 2. 出门后（Postfix）：💥【此时原版大循环已经100%全部执行完，红字已经彻底变白！】
-    public static void Postfix(PartyBase partyBase, Dictionary<CharacterObject, int> __state)
+    public static void Postfix([HarmonyArgument(0)] PartyBase partyBase, Dictionary<CharacterObject, int> __state)
     {
         if (partyBase == null || partyBase.PrisonRoster == null || __state == null || __state.Count == 0) return;
 
