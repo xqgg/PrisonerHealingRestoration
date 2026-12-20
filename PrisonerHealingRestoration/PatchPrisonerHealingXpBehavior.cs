@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using PrisonerHealingRestoration;
 using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
@@ -9,9 +10,15 @@ public class PatchPrisonerHealingXpBehavior
 {
 
 
-    // 1. 进门前（Prefix）：趁着原版还没消红字，死死记下每个兵牌的初始伤兵数
+    // 1. 治疗前（Prefix）：记录各兵牌治疗前的伤兵数
     public static void Prefix([HarmonyArgument(0)] PartyBase partyBase, ref Dictionary<CharacterObject, int> __state)
     {
+        // 作用范围：与治疗端共用同一个 MCM 开关（默认仅玩家家族）
+        if (Settings.Instance?.OnlyAffectPlayerClan == true && partyBase?.Owner?.Clan != Clan.PlayerClan)
+        {
+            return;
+        }
+
         if (partyBase == null || partyBase.PrisonRoster == null) return;
 
         if (partyBase.IsMobile && partyBase.MobileParty != null)
@@ -39,7 +46,7 @@ public class PatchPrisonerHealingXpBehavior
         }
     }
 
-    // 2. 出门后（Postfix）：💥【此时原版大循环已经100%全部执行完，红字已经彻底变白！】
+    // 2. 治疗后（Postfix）：按实际治疗数发放经验
     public static void Postfix([HarmonyArgument(0)] PartyBase partyBase, Dictionary<CharacterObject, int> __state)
     {
         if (partyBase == null || partyBase.PrisonRoster == null || __state == null || __state.Count == 0) return;
@@ -61,7 +68,7 @@ public class PatchPrisonerHealingXpBehavior
         int totalHealedCount = 0;
         float totalTierScoreSum = 0f;
 
-        // 对账
+        // 对比治疗前后的伤兵数，统计实际治疗人数
         foreach (var record in __state)
         {
             CharacterObject character = record.Key;
@@ -79,19 +86,19 @@ public class PatchPrisonerHealingXpBehavior
             }
         }
 
-        // 结算发经验
+        // 发放经验
         if (totalHealedCount > 0)
         {
             float preciseAverageTier = totalTierScoreSum / totalHealedCount;
 
             if (partyBase.IsMobile)
             {
-                // 野战赶路：给随军医生发经验
+                // 移动队伍：按原版规则给随军医生发经验
                 SkillLevelingManager.OnRegularTroopHealedWhileWaiting(partyBase.MobileParty, totalHealedCount, preciseAverageTier);
             }
             else if (partyBase.Settlement?.Town?.Governor != null)
             {
-                // 城镇地下城：给总督发经验，复刻原厂2倍城镇加成红利
+                // 定居点：给总督发医术经验（原版城镇经验为两倍）
                 Hero governorHero = partyBase.Settlement.Town.Governor;
                 float rawXp = 5f * totalHealedCount * preciseAverageTier;
                 if (partyBase.Settlement.IsTown) rawXp *= 2f;

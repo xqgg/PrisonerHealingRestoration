@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      type="string">
+  <tags>
+    <tag language="Chinese" />
+  </tags>
+  <strings>
+    <string id="PHR_Settings_Group" text="常规" />
+    <string id="PHR_OnlyAffectPlayerClan_Name" text="仅影响玩家家族" />
+    <string id="PHR_OnlyAffectPlayerClan_Hint" text="勾选后，俘虏治疗恢复只对玩家家族的部队与定居点生效；取消勾选则对所有阵营生效。" />
+  </strings>
+</base>

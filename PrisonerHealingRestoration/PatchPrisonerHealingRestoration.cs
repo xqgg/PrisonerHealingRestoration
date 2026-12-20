@@ -22,13 +22,19 @@ namespace PrisonerHealingRestoration
             [HarmonyArgument(2)] bool includeDescriptions,
             ref ExplainedNumber __result)
         {
-            // 内层调用护栏：fake call 期间不再拦截，直接放行执行原版公式
+            // 作用范围：默认只对玩家家族的部队/定居点生效，可在 MCM 中关闭
+            if (Settings.Instance?.OnlyAffectPlayerClan == true && party?.Owner?.Clan != Clan.PlayerClan)
+            {
+                return true;
+            }
+
+            // 内层调用护栏：fake call 期间不再拦截，直接执行原版公式
             if (IsProcessingFakeCall)
             {
                 return true;
             }
 
-            // 过滤网：自己人回血、监狱没有受伤的俘虏、或者【优先友军】友军有红字伤兵，原地放行
+            // 放行条件：非俘虏治疗、party 为空、监狱里没有受伤的普通俘虏，或队伍里仍有受伤的自己人
             if (!isPrisoners
                 || party == null
                 || party.PrisonRoster == null
@@ -44,11 +50,10 @@ namespace PrisonerHealingRestoration
                 {
                     var mobileParty = party.MobileParty;
 
-                    // 只有当它是正式的领主家族主力（IsLordParty）或者是正规常备城守驻军（IsGarrison）时，才允许执行魔改放分！
-                    // 排除村民（IsVillager）、强盗（IsBandit）、商队（IsCaravan）、民兵（IsMilitia）、巡逻队（IsPatrolParty）、魔改野怪（IsCustomParty）
+                    // 仅对领主队伍（IsLordParty）和驻军（IsGarrison）生效，其余类型（村民、强盗、商队、民兵、巡逻队等）走原版逻辑
                     if (!mobileParty.IsLordParty && !mobileParty.IsGarrison)
                     {
-                        return true; // 杂牌军直接原地放行，走原版 1f 低保
+                        return true; // 走原版逻辑（原版俘虏治疗固定 +1）
                     }
 
                     // 饥饿：与原版普通兵一致，饥饿时不治疗
@@ -63,8 +68,8 @@ namespace PrisonerHealingRestoration
                 {
                     IsProcessingFakeCall = true;
 
-                    // 再次走已打补丁的虚方法入口（isPrisoners 传 false），内层 Prefix 会因 IsProcessingFakeCall 放行，
-                    // 从而执行原版普通兵治疗公式；外层结果直接返回
+                    // 再次调用虚方法（isPrisoners 传 false），内层 Prefix 因 IsProcessingFakeCall 放行，
+                    // 从而执行原版普通兵治疗公式；结果直接返回给外层
                     __result = ((PartyHealingModel)__instance).GetDailyHealingForRegulars(party, false, includeDescriptions);
 
                     return false; // 拦截原版
@@ -77,13 +82,13 @@ namespace PrisonerHealingRestoration
             else if (party.Settlement?.Town != null)
             {
                 // ======================================================================
-                // 【分流通道 2：城堡/城镇静态定居点（地牢俘虏营）】
+                // 定居点（城镇/城堡）地牢
                 // ======================================================================
                 var town = party.Settlement.Town;
                 var settlement = party.Settlement;
                 Hero governor = town.Governor;
 
-                // 防御保底：如果城里还没任命总督，地牢走原版 1f 低保
+                // 未任命总督时不处理，走原版逻辑（原版固定 +1）
                 if (governor == null) return true;
 
                 // 饥饿：与原版驻军一致，饥饿时不治疗
@@ -95,16 +100,16 @@ namespace PrisonerHealingRestoration
 
                 ExplainedNumber result = new ExplainedNumber(0f, includeDescriptions, null);
 
-                // 完美复刻原厂的基础回血分：+5点
+                // 基础治疗：与原版一致，+5
                 result.Add(5f, null, null);
 
-                //只有大城镇（IsTown）才去读取总督的医术分；城堡（Castle）和原厂对齐
+                // 仅城镇计入总督的医术加成，城堡与原版一致
                 if (settlement.IsTown)
                 {
                     SkillHelper.AddSkillBonusForTown(DefaultSkillEffects.GovernorHealingRateBonus, town, ref result);
                 }
 
-                // 复刻原版的城堡留宿设施加成（IsFortification 判定，与原版一致：围城期间仍给）
+                // 定居点加成 +10，与原版一致（围城期间同样生效）
                 if (settlement.IsFortification)
                 {
                     result.Add(10f, new TextObject("{=M0Gpl0dH}In Settlement"));

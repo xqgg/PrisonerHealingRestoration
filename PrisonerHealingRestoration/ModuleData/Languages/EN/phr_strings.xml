@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      type="string">
+  <tags>
+    <tag language="English" />
+  </tags>
+  <strings>
+    <string id="PHR_Settings_Group" text="General" />
+    <string id="PHR_OnlyAffectPlayerClan_Name" text="Only Affect Player Clan" />
+    <string id="PHR_OnlyAffectPlayerClan_Hint" text="When enabled, prisoner healing restoration only applies to the player clan's parties and settlements. Disable to apply to all factions." />
+  </strings>
+</base>

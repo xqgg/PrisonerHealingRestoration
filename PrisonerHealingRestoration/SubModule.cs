@@ -41,28 +41,28 @@ namespace PrisonerHealingRestoration
                 {
                     try
                     {
-                        // 只要这个类继承自医疗基类（PartyHealingModel），且它不是基类本身
+                        // 对所有继承自 PartyHealingModel 的模型类型（不含基类本身）打补丁
                         if (typeof(PartyHealingModel).IsAssignableFrom(type) && type != typeof(PartyHealingModel))
                         {
-                            // 抓住它内部重写的 GetDailyHealingForRegulars 方法
+                            // 取该类重写的 GetDailyHealingForRegulars 方法
                             MethodInfo targetMethod = type.GetMethod("GetDailyHealingForRegulars", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
                             if (targetMethod != null)
                             {
-                                // 管你是原版本体还是航海DLC，只要重写了该方法，通通在最外层拍上补丁！
+                                // 对所有重写该方法的模型（本体及战帆 DLC 等）挂 Prefix
                                 harmony.Patch(targetMethod,
                                     prefix: new HarmonyMethod(typeof(PatchPrisonerHealingRestoration), nameof(PatchPrisonerHealingRestoration.Prefix))
                                 );
                             }
                         }
 
-                        // 寻找外层消红字的行为类（本体或海洋DLC的Behavior）
+                        // 查找包含 ManageHealingOfPrisonerRegulars 的 CampaignBehaviorBase 子类
                         if (typeof(CampaignBehaviorBase).IsAssignableFrom(type))
                         {
                             MethodInfo behaviorMethod = type.GetMethod("ManageHealingOfPrisonerRegulars", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly);
                             if (behaviorMethod != null)
                             {
-                                // 强行在最外层缝合
+                                // 同时挂 Prefix 与 Postfix
                                 harmony.Patch(behaviorMethod,
                                     prefix: new HarmonyMethod(typeof(PatchPrisonerHealingXpBehavior), nameof(PatchPrisonerHealingXpBehavior.Prefix)),
                                     postfix: new HarmonyMethod(typeof(PatchPrisonerHealingXpBehavior), nameof(PatchPrisonerHealingXpBehavior.Postfix))
@@ -72,7 +72,7 @@ namespace PrisonerHealingRestoration
                     }
                     catch (Exception ex)
                     {
-                        // 防崩溃保护，但把异常写进日志，避免静默失败
+                        // 单个类型打补丁失败不影响其他类型，异常写入日志
                         LogException(ex);
                     }
                 }
