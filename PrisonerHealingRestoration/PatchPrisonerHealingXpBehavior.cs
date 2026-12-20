@@ -11,31 +11,23 @@ public class PatchPrisonerHealingXpBehavior
 
 
     // 1. 治疗前（Prefix）：记录各兵牌治疗前的伤兵数
-    public static void Prefix([HarmonyArgument(0)] PartyBase partyBase, ref Dictionary<CharacterObject, int> __state)
+    public static void Prefix([HarmonyArgument(0)] PartyBase party, ref Dictionary<CharacterObject, int> __state)
     {
         // 作用范围：与治疗端共用同一个 MCM 开关（默认仅玩家家族）
-        if (Settings.Instance?.OnlyAffectPlayerClan == true && partyBase?.Owner?.Clan != Clan.PlayerClan)
+        if (Settings.Instance?.OnlyAffectPlayerClan == true && party?.Owner?.Clan != Clan.PlayerClan)
         {
             return;
         }
 
-        if (partyBase == null || partyBase.PrisonRoster == null) return;
+        if (party == null || party.PrisonRoster == null || party.PrisonRoster.TotalWoundedRegulars == 0) return;
 
-        if (partyBase.IsMobile && partyBase.MobileParty != null)
-        {
-            var mobileParty = partyBase.MobileParty;
-            if (!mobileParty.IsLordParty && !mobileParty.IsGarrison)
-            {
-                return;
-            }
-        }
-        else if (partyBase.Settlement?.Town?.Governor == null)
+        if (!PatchPrisonerHealingRestoration.IsSupportedParty(party))
         {
             return;
         }
 
         __state = new Dictionary<CharacterObject, int>();
-        var prisonRoster = partyBase.PrisonRoster;
+        var prisonRoster = party.PrisonRoster;
         for (int i = 0; i < prisonRoster.Count; i++)
         {
             CharacterObject character = prisonRoster.GetCharacterAtIndex(i);
@@ -47,24 +39,11 @@ public class PatchPrisonerHealingXpBehavior
     }
 
     // 2. 治疗后（Postfix）：按实际治疗数发放经验
-    public static void Postfix([HarmonyArgument(0)] PartyBase partyBase, Dictionary<CharacterObject, int> __state)
+    public static void Postfix([HarmonyArgument(0)] PartyBase party, Dictionary<CharacterObject, int> __state)
     {
-        if (partyBase == null || partyBase.PrisonRoster == null || __state == null || __state.Count == 0) return;
+        if (__state == null) return;
 
-        if (partyBase.IsMobile && partyBase.MobileParty != null)
-        {
-            var mobileParty = partyBase.MobileParty;
-            if (!mobileParty.IsLordParty && !mobileParty.IsGarrison)
-            {
-                return;
-            }
-        }
-        else if (partyBase.Settlement?.Town?.Governor == null)
-        {
-            return;
-        }
-
-        var prisonRoster = partyBase.PrisonRoster;
+        var prisonRoster = party.PrisonRoster;
         int totalHealedCount = 0;
         float totalTierScoreSum = 0f;
 
@@ -91,23 +70,19 @@ public class PatchPrisonerHealingXpBehavior
         {
             float preciseAverageTier = totalTierScoreSum / totalHealedCount;
 
-            if (partyBase.IsMobile)
+            if (party.IsMobile)
             {
                 // 移动队伍：按原版规则给随军医生发经验
-                SkillLevelingManager.OnRegularTroopHealedWhileWaiting(partyBase.MobileParty, totalHealedCount, preciseAverageTier);
+                SkillLevelingManager.OnRegularTroopHealedWhileWaiting(party.MobileParty, totalHealedCount, preciseAverageTier);
             }
-            else if (partyBase.Settlement?.Town?.Governor != null)
+            else
             {
                 // 定居点：给总督发医术经验（原版城镇经验为两倍）
-                Hero governorHero = partyBase.Settlement.Town.Governor;
-                float rawXp = 5f * totalHealedCount * preciseAverageTier;
-                if (partyBase.Settlement.IsTown) rawXp *= 2f;
+                Hero governorHero = party.Settlement.Town.Governor;
+                float rawXp = Campaign.Current.Models.PartyHealingModel.GetSkillXpFromHealingTroop(party) * totalHealedCount * preciseAverageTier;
+                if (party.Settlement.IsTown) rawXp *= 2f;
 
-                int totalXpGained = (int)rawXp;
-                if (totalXpGained > 0)
-                {
-                    governorHero.AddSkillXp(DefaultSkills.Medicine, totalXpGained);
-                }
+                governorHero.AddSkillXp(DefaultSkills.Medicine, rawXp);
             }
         }
     }

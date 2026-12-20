@@ -44,24 +44,21 @@ namespace PrisonerHealingRestoration
                 return true;
             }
 
+            // 仅处理领主队伍、驻军，以及已任命总督的定居点（城镇/城堡），其余走原版逻辑（原版俘虏治疗固定 +1）
+            if (!IsSupportedParty(party))
+            {
+                return true;
+            }
+
             if (party.IsMobile)
             {
-                if (party.MobileParty != null)
+                var mobileParty = party.MobileParty;
+
+                // 饥饿：与原版普通兵一致，饥饿时不治疗
+                if (party.IsStarving || (mobileParty.IsGarrison && mobileParty.CurrentSettlement?.IsStarving == true))
                 {
-                    var mobileParty = party.MobileParty;
-
-                    // 仅对领主队伍（IsLordParty）和驻军（IsGarrison）生效，其余类型（村民、强盗、商队、民兵、巡逻队等）走原版逻辑
-                    if (!mobileParty.IsLordParty && !mobileParty.IsGarrison)
-                    {
-                        return true; // 走原版逻辑（原版俘虏治疗固定 +1）
-                    }
-
-                    // 饥饿：与原版普通兵一致，饥饿时不治疗
-                    if (party.IsStarving || (mobileParty.IsGarrison && mobileParty.CurrentSettlement?.IsStarving == true))
-                    {
-                        __result = new ExplainedNumber(0f, includeDescriptions, null);
-                        return false;
-                    }
+                    __result = new ExplainedNumber(0f, includeDescriptions, null);
+                    return false;
                 }
 
                 try
@@ -79,17 +76,11 @@ namespace PrisonerHealingRestoration
                     IsProcessingFakeCall = false; // 解除状态锁
                 }
             }
-            else if (party.Settlement?.Town != null)
+            else
             {
-                // ======================================================================
                 // 定居点（城镇/城堡）地牢
-                // ======================================================================
-                var town = party.Settlement.Town;
                 var settlement = party.Settlement;
-                Hero governor = town.Governor;
-
-                // 未任命总督时不处理，走原版逻辑（原版固定 +1）
-                if (governor == null) return true;
+                var town = settlement.Town;
 
                 // 饥饿：与原版驻军一致，饥饿时不治疗
                 if (settlement.IsStarving)
@@ -117,8 +108,20 @@ namespace PrisonerHealingRestoration
                 __result = result;
                 return false;
             }
+        }
 
-            return true;
+        // 支持的范围：领主队伍、驻军，以及已任命总督的定居点（城镇/城堡）
+        internal static bool IsSupportedParty(PartyBase party)
+        {
+            if (party == null)
+            {
+                return false;
+            }
+            if (party.IsMobile)
+            {
+                return party.MobileParty != null && (party.MobileParty.IsLordParty || party.MobileParty.IsGarrison);
+            }
+            return party.Settlement?.Town?.Governor != null;
         }
     }
 }
