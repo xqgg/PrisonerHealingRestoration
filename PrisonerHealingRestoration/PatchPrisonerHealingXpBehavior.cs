@@ -12,6 +12,8 @@ public class PatchPrisonerHealingXpBehavior
     // 1. 进门前（Prefix）：趁着原版还没消红字，死死记下每个兵牌的初始伤兵数
     public static void Prefix([HarmonyArgument(0)] PartyBase partyBase, ref Dictionary<CharacterObject, int> __state)
     {
+        if (partyBase == null || partyBase.PrisonRoster == null) return;
+
         if (partyBase.IsMobile && partyBase.MobileParty != null)
         {
             var mobileParty = partyBase.MobileParty;
@@ -25,7 +27,6 @@ public class PatchPrisonerHealingXpBehavior
             return;
         }
 
-        if (partyBase == null || partyBase.PrisonRoster == null) return;
         __state = new Dictionary<CharacterObject, int>();
         var prisonRoster = partyBase.PrisonRoster;
         for (int i = 0; i < prisonRoster.Count; i++)

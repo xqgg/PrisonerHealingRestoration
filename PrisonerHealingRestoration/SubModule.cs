@@ -1,6 +1,7 @@
 ﻿using HarmonyLib;
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
@@ -19,9 +20,26 @@ namespace PrisonerHealingRestoration
 
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
+                Type[] types;
                 try
                 {
-                    foreach (var type in assembly.GetTypes())
+                    types = assembly.GetTypes();
+                }
+                catch (ReflectionTypeLoadException ex)
+                {
+                    // 部分类型加载失败时，仍处理能拿到的类型
+                    types = ex.Types.Where(t => t != null).ToArray();
+                    LogException(ex);
+                }
+                catch (Exception ex)
+                {
+                    LogException(ex);
+                    continue;
+                }
+
+                foreach (var type in types)
+                {
+                    try
                     {
                         // 只要这个类继承自医疗基类（PartyHealingModel），且它不是基类本身
                         if (typeof(PartyHealingModel).IsAssignableFrom(type) && type != typeof(PartyHealingModel))
@@ -44,27 +62,32 @@ namespace PrisonerHealingRestoration
                             MethodInfo behaviorMethod = type.GetMethod("ManageHealingOfPrisonerRegulars", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly);
                             if (behaviorMethod != null)
                             {
-                                var prefixMethod = new HarmonyMethod(AccessTools.Method(typeof(PatchPrisonerHealingXpBehavior), nameof(PatchPrisonerHealingXpBehavior.Prefix)));
-                                var postfixMethod = new HarmonyMethod(AccessTools.Method(typeof(PatchPrisonerHealingXpBehavior), nameof(PatchPrisonerHealingXpBehavior.Postfix)));
-
                                 // 强行在最外层缝合
-                                harmony.Patch(behaviorMethod, prefix: prefixMethod, postfix: postfixMethod);
+                                harmony.Patch(behaviorMethod,
+                                    prefix: new HarmonyMethod(typeof(PatchPrisonerHealingXpBehavior), nameof(PatchPrisonerHealingXpBehavior.Prefix)),
+                                    postfix: new HarmonyMethod(typeof(PatchPrisonerHealingXpBehavior), nameof(PatchPrisonerHealingXpBehavior.Postfix))
+                                );
                             }
                         }
                     }
-                }
-                catch (Exception ex)
-                {
-                    // 防崩溃保护，但把异常写进日志，避免静默失败
-                    try
+                    catch (Exception ex)
                     {
-                        File.AppendAllText(Path.Combine(Path.GetTempPath(), "PrisonerHealingRestoration.log"),
-                            $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}{Environment.NewLine}");
-                    }
-                    catch
-                    {
+                        // 防崩溃保护，但把异常写进日志，避免静默失败
+                        LogException(ex);
                     }
                 }
+            }
+        }
+
+        private static void LogException(Exception ex)
+        {
+            try
+            {
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "PrisonerHealingRestoration.log"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}{Environment.NewLine}");
+            }
+            catch
+            {
             }
         }
     }
