@@ -100,8 +100,13 @@ namespace PrisonerHealingRestoration
                     SkillHelper.AddSkillBonusForTown(DefaultSkillEffects.GovernorHealingRateBonus, town, ref result);
                 }
 
-                // 复刻原厂的城堡留宿设施加成（IsFortification 判定）
-                if (party.Settlement.IsFortification)
+                // 复刻原版的城堡留宿设施加成（IsFortification 判定）
+                // 围城 / 被围 / 被劫掠 / 被洗劫期间不再提供休养加成
+                if (settlement.IsFortification
+                    && party.SiegeEvent == null
+                    && !settlement.IsUnderSiege
+                    && !settlement.IsRaided
+                    && !settlement.IsUnderRaid)
                 {
                     result.Add(10f, new TextObject("{=M0Gpl0dH}In Settlement"));
                 }
