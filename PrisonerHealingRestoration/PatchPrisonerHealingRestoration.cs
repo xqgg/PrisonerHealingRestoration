@@ -1,9 +1,8 @@
 ﻿using HarmonyLib;
 using Helpers;
 using System;
-using System.Collections.Generic;
-using System.Reflection.Emit;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Localization;
 
@@ -11,25 +10,24 @@ namespace PrisonerHealingRestoration
 {
     public class PatchPrisonerHealingRestoration
     {
+        [ThreadStatic]
         public static bool IsProcessingFakeCall = false;
 
-        // 逆向引元空方法（内容由 SubModule 自动灌注原版/DLC 纯净公式）
-        public static ExplainedNumber CallOriginalDailyHealing(object instance, PartyBase party, bool isPrisoners, bool includeDescriptions)
-        {
-            throw new NotImplementedException("Harmony will dynamically replace it at runtime.");
-        }
-
         // ======================================================================
-        // 1. 前置拦截器（Prefix） —— 实体指针 + 物理级智能分流经验发放
+        // 前置拦截器（Prefix）
         // ======================================================================
-        // 注意：Prefix 注入原方法参数必须用 [HarmonyArgument(index)] 按位置绑定。
-        // 按名字绑定会因各模型参数名不同而失败（本体是 party/isPrisoners，战帆 DLC 是 partyBase/isPrisoner）。
         public static bool Prefix(object __instance,
             [HarmonyArgument(0)] PartyBase party,
             [HarmonyArgument(1)] bool isPrisoners,
             [HarmonyArgument(2)] bool includeDescriptions,
             ref ExplainedNumber __result)
         {
+            // 内层调用护栏：fake call 期间不再拦截，直接放行执行原版公式
+            if (IsProcessingFakeCall)
+            {
+                return true;
+            }
+
             // 过滤网：自己人回血、或者【优先友军】友军有红字伤兵，原地放行
             if (!isPrisoners || party == null || party.PrisonRoster == null || party.MemberRoster.TotalWounded > 0)
             {
@@ -48,14 +46,22 @@ namespace PrisonerHealingRestoration
                     {
                         return true; // 杂牌军直接原地放行，走原版 1f 低保
                     }
+
+                    // 饥饿：与原版普通兵一致，饥饿时不治疗
+                    if (party.IsStarving || (mobileParty.IsGarrison && mobileParty.CurrentSettlement?.IsStarving == true))
+                    {
+                        __result = new ExplainedNumber(0f, includeDescriptions, null);
+                        return false;
+                    }
                 }
 
                 try
                 {
                     IsProcessingFakeCall = true;
 
-                    // 核心自适应调用纯净公式（指标直接喂给外层，外层会自动去消红字）
-                    __result = CallOriginalDailyHealing(__instance, party, false, includeDescriptions);
+                    // 再次走已打补丁的虚方法入口（isPrisoners 传 false），内层 Prefix 会因 IsProcessingFakeCall 放行，
+                    // 从而执行原版普通兵治疗公式；外层结果直接返回
+                    __result = ((PartyHealingModel)__instance).GetDailyHealingForRegulars(party, false, includeDescriptions);
 
                     return false; // 拦截原版
                 }
@@ -75,6 +81,13 @@ namespace PrisonerHealingRestoration
 
                 // 防御保底：如果城里还没任命总督，地牢走原版 1f 低保
                 if (governor == null) return true;
+
+                // 饥饿：与原版驻军一致，饥饿时不治疗
+                if (settlement.IsStarving)
+                {
+                    __result = new ExplainedNumber(0f, includeDescriptions, null);
+                    return false;
+                }
 
                 ExplainedNumber result = new ExplainedNumber(0f, includeDescriptions, null);
 
@@ -97,43 +110,6 @@ namespace PrisonerHealingRestoration
             }
 
             return true;
-        }
-
-        // ======================================================================
-        // 2. 字节码修改器（Transpiler）俘虏回血公式的【饥饿状态】和【士气状态】的过滤器
-        // ======================================================================
-        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var codes = new List<CodeInstruction>(instructions);
-
-            for (int i = 0; i < codes.Count; i++)
-            {
-                if (codes[i].opcode == OpCodes.Callvirt && codes[i].operand?.ToString().Contains("get_IsStarving") == true)
-                {
-                    codes.Insert(i + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(PatchPrisonerHealingRestoration), nameof(FilterStarvingState))));
-                    i++;
-                }
-
-                if (codes[i].opcode == OpCodes.Callvirt && codes[i].operand?.ToString().Contains("get_Morale") == true)
-                {
-                    codes.Insert(i + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(PatchPrisonerHealingRestoration), nameof(FilterMoraleState))));
-                    i++;
-                }
-            }
-
-            return codes;
-        }
-
-        public static bool FilterStarvingState(bool originalIsStarving)
-        {
-            if (IsProcessingFakeCall) return false;
-            return originalIsStarving;
-        }
-
-        public static float FilterMoraleState(float originalMorale)
-        {
-            if (IsProcessingFakeCall) return 0f;
-            return originalMorale;
         }
     }
 }

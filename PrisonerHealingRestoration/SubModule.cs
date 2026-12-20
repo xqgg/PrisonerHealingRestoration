@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using System;
+using System.IO;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
@@ -32,13 +33,8 @@ namespace PrisonerHealingRestoration
                             {
                                 // 管你是原版本体还是航海DLC，只要重写了该方法，通通在最外层拍上补丁！
                                 harmony.Patch(targetMethod,
-                                    prefix: new HarmonyMethod(typeof(PatchPrisonerHealingRestoration), nameof(PatchPrisonerHealingRestoration.Prefix)),
-                                    transpiler: new HarmonyMethod(typeof(PatchPrisonerHealingRestoration), nameof(PatchPrisonerHealingRestoration.Transpiler))
+                                    prefix: new HarmonyMethod(typeof(PatchPrisonerHealingRestoration), nameof(PatchPrisonerHealingRestoration.Prefix))
                                 );
-
-                                // 逆向引元（ReversePatch）也动态跟当前抓到的最外层方法体完成拼合
-                                var originalReverseMethod = AccessTools.Method(typeof(PatchPrisonerHealingRestoration), nameof(PatchPrisonerHealingRestoration.CallOriginalDailyHealing));
-                                harmony.CreateReversePatcher(targetMethod, new HarmonyMethod(originalReverseMethod)).Patch();
                             }
                         }
 
@@ -57,9 +53,17 @@ namespace PrisonerHealingRestoration
                         }
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // 忽略防崩溃保护 
+                    // 防崩溃保护，但把异常写进日志，避免静默失败
+                    try
+                    {
+                        File.AppendAllText(Path.Combine(Path.GetTempPath(), "PrisonerHealingRestoration.log"),
+                            $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}{Environment.NewLine}");
+                    }
+                    catch
+                    {
+                    }
                 }
             }
         }
