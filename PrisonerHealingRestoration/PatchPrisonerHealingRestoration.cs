@@ -28,8 +28,12 @@ namespace PrisonerHealingRestoration
                 return true;
             }
 
-            // 过滤网：自己人回血、或者【优先友军】友军有红字伤兵，原地放行
-            if (!isPrisoners || party == null || party.PrisonRoster == null || party.MemberRoster.TotalWounded > 0)
+            // 过滤网：自己人回血、监狱没有受伤的俘虏、或者【优先友军】友军有红字伤兵，原地放行
+            if (!isPrisoners
+                || party == null
+                || party.PrisonRoster == null
+                || party.PrisonRoster.TotalWoundedRegulars == 0
+                || party.MemberRoster.TotalWounded > 0)
             {
                 return true;
             }
@@ -100,13 +104,8 @@ namespace PrisonerHealingRestoration
                     SkillHelper.AddSkillBonusForTown(DefaultSkillEffects.GovernorHealingRateBonus, town, ref result);
                 }
 
-                // 复刻原版的城堡留宿设施加成（IsFortification 判定）
-                // 围城 / 被围 / 被劫掠 / 被洗劫期间不再提供休养加成
-                if (settlement.IsFortification
-                    && party.SiegeEvent == null
-                    && !settlement.IsUnderSiege
-                    && !settlement.IsRaided
-                    && !settlement.IsUnderRaid)
+                // 复刻原版的城堡留宿设施加成（IsFortification 判定，与原版一致：围城期间仍给）
+                if (settlement.IsFortification)
                 {
                     result.Add(10f, new TextObject("{=M0Gpl0dH}In Settlement"));
                 }
