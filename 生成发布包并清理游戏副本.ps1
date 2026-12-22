@@ -1,5 +1,8 @@
-﻿# 发布专用：自动以 Release|x64 编译并生成发布 zip，不改暂存 DLL 和目录联接。
+﻿# 发布专用：自动以 Release|x64 编译并生成发布 zip，随后清理游戏内的本地副本。
+# 清理本地副本可避免之后用 Vortex 安装发布包时与它混合。
 # 约定：根目录名 = 发布单元目录名 = SubModule.xml 的 <Id> = 程序集名。
+param([string]$GameRoot = 'E:\SteamLibrary\steamapps\common\Mount & Blade II Bannerlord')
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -10,12 +13,13 @@ trap {
     exit 1
 }
 
-$root  = $PSScriptRoot
-$modId = Split-Path -Leaf $root
-$unit  = Join-Path $root $modId
-$proj  = Join-Path $unit ($modId + '.csproj')
-$sub   = Join-Path $unit 'SubModule.xml'
-$out   = Join-Path $root ($modId + '.zip')
+$root   = $PSScriptRoot
+$modId  = Split-Path -Leaf $root
+$unit   = Join-Path $root $modId
+$proj   = Join-Path $unit ($modId + '.csproj')
+$sub    = Join-Path $unit 'SubModule.xml'
+$out    = Join-Path $root ($modId + '.zip')
+$dest   = Join-Path $GameRoot "Modules\$modId"
 
 if (-not (Test-Path -LiteralPath $sub)) { throw "缺少 SubModule.xml：$sub" }
 if (-not (Test-Path -LiteralPath $proj)) { throw "缺少项目文件：$proj" }
@@ -52,6 +56,20 @@ try {
 }
 finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+}
+
+# 清理游戏内的本地副本：只删除带 .local-copy 标记的副本目录，其他情况不处理
+if (Test-Path -LiteralPath $dest) {
+    if (Test-Path -LiteralPath (Join-Path $dest '.local-copy') -PathType Leaf) {
+        Remove-Item -LiteralPath $dest -Recurse -Force
+        Write-Host "已清理游戏内本地副本：$dest"
+    }
+    else {
+        Write-Host "未清理：$dest 不是本地同步副本（可能是 Vortex 部署），已跳过。" -ForegroundColor Yellow
+    }
+}
+else {
+    Write-Host "无需清理：游戏内没有本地副本。"
 }
 
 Write-Host '按任意键退出...'
