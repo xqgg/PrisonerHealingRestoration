@@ -7,8 +7,8 @@ $ErrorActionPreference = 'Stop'
 
 trap {
     Write-Host "错误：$_" -ForegroundColor Red
-    Write-Host '按任意键退出...'
-    try { [void]$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch {}
+    Write-Host '按回车退出...'
+    try { [void](Read-Host) } catch {}
     exit 1
 }
 
@@ -29,5 +29,5 @@ else {
     Write-Host '无需清理：游戏内没有本地副本。'
 }
 
-Write-Host '按任意键退出...'
-try { [void]$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch {}
+Write-Host '按回车退出...'
+try { [void](Read-Host) } catch {}

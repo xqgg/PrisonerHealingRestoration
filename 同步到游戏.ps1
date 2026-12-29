@@ -7,8 +7,8 @@ $ErrorActionPreference = 'Stop'
 
 trap {
     Write-Host "错误：$_" -ForegroundColor Red
-    Write-Host '按任意键退出...'
-    try { [void]$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch {}
+    Write-Host '按回车退出...'
+    try { [void](Read-Host) } catch {}
     exit 1
 }
 
@@ -55,5 +55,5 @@ Copy-Item -LiteralPath $debug.FullName -Destination (Join-Path $destBin ($modId 
 
 Write-Host "已同步本地副本：$dest（Debug：$($debug.FullName)，$($debug.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))）"
 
-Write-Host '按任意键退出...'
-try { [void]$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch {}
+Write-Host '按回车退出...'
+try { [void](Read-Host) } catch {}
