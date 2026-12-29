@@ -57,6 +57,7 @@
 - **只用副本同步**：本地与游戏之间用副本隔离，不要改成让游戏直接读取开发目录的链接方式。
 - **`.local-copy` 标记**：仅用于脚本识别本地副本；不要在游戏副本中手工删除它，也不要把它加入开发仓库或发布包。
 - **Harmony 挂载写法（防 Release 优化下崩溃）**：`SubModule.OnSubModuleLoad` 必须标 `[MethodImpl(MethodImplOptions.NoInlining)]`，并写成 `new Harmony(id).PatchAll(typeof(SubModule).Assembly)` 显式传入程序集；不要用无参 `PatchAll()`——它靠 `new StackTrace()` 反推调用方程序集，Release 优化下 `OnSubModuleLoad` 被内联后拿不到程序集会抛空引用导致加载崩溃（NoWaterEscape `39cac37` 同款问题）。
+- **源文件行尾**：仓库用 `.editorconfig` + `.gitattributes` 固定文本文件为 UTF-8 无 BOM + CRLF（`.cs`/`.csproj`/`.slnx`/`.xml`/`.ps1` 均 `eol=crlf`，入库自动归一为 LF），编辑或新建文件时保持 CRLF，避免 Visual Studio 弹出“行尾不一致”提示；新建项目时同样带上这两个文件（参考 ExpandCombatUI `66f9f8b`）。
 - **不要擅自改模块标识**：`SubModule.xml` 的 Id/Name/依赖/加载顺序、类名/命名空间/文件名改动前先请示；版本号以 `SubModule.xml` 为准，改版本时同步检查 `Properties\AssemblyInfo.cs` 并保持两处一致。
 - **格式**：按仓库现有编码和缩进格式修改，不做无意义的整文件格式化。
 - **Git**：提交信息用中文；本地 commit 也需用户明确要求；push、tag 等操作由用户自行执行；需要时加 `-c safe.directory='*'`。
