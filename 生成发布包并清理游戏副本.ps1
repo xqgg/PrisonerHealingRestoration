@@ -31,10 +31,10 @@ if (Test-Path -LiteralPath $vswhere) {
     $msbuild = @(& $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' 2>$null) | Select-Object -First 1
 }
 if ($msbuild) {
-    & $msbuild $proj /nologo /t:Build /p:Configuration=Release /p:Platform=x64 /v:minimal
+    & $msbuild $proj /nologo /t:Build /p:Configuration=Release /p:Platform=x64 "/p:BannerlordGameRoot=$GameRoot" /v:minimal
 }
 else {
-    & dotnet build $proj -c Release -p:Platform=x64 --nologo -v minimal
+    & dotnet build $proj -c Release -p:Platform=x64 "-p:BannerlordGameRoot=$GameRoot" --nologo -v minimal
 }
 if ($LASTEXITCODE -ne 0) { throw "编译失败（退出码 $LASTEXITCODE）" }
 
